@@ -6,7 +6,7 @@ const subjectsByYear = {
   "IV": ["IoT", "Blockchain", "Cyber Security"]
 };
 
-// Event Listeners
+// Event listeners for subject loading
 document.getElementById('department').addEventListener('input', loadSubjects);
 document.getElementById('year').addEventListener('input', loadSubjects);
 
@@ -32,65 +32,72 @@ function loadSubjects() {
   subjectDropdown.style.display = "inline-block";
 }
 
-// Load students based on department, year, subject and month
+// Load students based on form selection
 async function loadStudents() {
   const department = document.getElementById("department").value.trim();
   const year = document.getElementById("year").value.trim();
   const subject = document.getElementById("subjectDropdown").value.trim();
   const selectedMonth = parseInt(document.getElementById("month").value);
 
-  if (!department || !year || !subject || !selectedMonth) {
+  if (!department || !year || !subject || isNaN(selectedMonth)) {
     alert("Please enter Department, Year, Subject, and Month.");
     return;
   }
 
-  const res = await fetch('http://localhost:5000/api/student/list');
-  const students = await res.json();
+  try {
+    const res = await fetch('http://localhost:5000/api/student/list');
+    if (!res.ok) throw new Error("Failed to fetch student list");
 
-  const filtered = students.filter(s => s.department === department && s.year === year);
+    const students = await res.json();
+    const filtered = students.filter(s => s.department === department && s.year === year);
 
-  if (filtered.length === 0) {
-    alert('No students found!');
-    return;
-  }
-
-  document.getElementById('attendance-section').style.display = 'block';
-
-  const tableHead = document.getElementById('tableHead');
-  const tableBody = document.getElementById('tableBody');
-  tableHead.innerHTML = '';
-  tableBody.innerHTML = '';
-
-  const currentYear = new Date().getFullYear();
-  const daysInMonth = new Date(currentYear, selectedMonth, 0).getDate();
-
-  // Header row
-  let headerRow = `<tr><th>Roll No</th><th>Name</th>`;
-  for (let d = 1; d <= daysInMonth; d++) {
-    headerRow += `<th>${String(d).padStart(2, '0')}</th>`;
-  }
-  headerRow += `<th>%</th></tr>`;
-  tableHead.innerHTML = headerRow;
-
-  // Student rows
-  for (let student of filtered) {
-    let rowHTML = `<tr data-id="${student._id}"><td>${student.rollNumber}</td><td>${student.name}</td>`;
-    for (let d = 1; d <= daysInMonth; d++) {
-      rowHTML += `
-        <td>
-          <select>
-            <option value="">-</option>
-            <option value="P">P</option>
-            <option value="Ab">Ab</option>
-          </select>
-        </td>`;
+    if (filtered.length === 0) {
+      alert('No students found!');
+      return;
     }
-    rowHTML += `<td class="percent">0%</td></tr>`;
-    tableBody.innerHTML += rowHTML;
+
+    document.getElementById('attendance-section').style.display = 'block';
+
+    const tableHead = document.getElementById('tableHead');
+    const tableBody = document.getElementById('tableBody');
+    tableHead.innerHTML = '';
+    tableBody.innerHTML = '';
+
+    const currentYear = new Date().getFullYear();
+    const daysInMonth = new Date(currentYear, selectedMonth, 0).getDate();
+
+    // Header row
+    let headerRow = `<tr><th>Roll No</th><th>Name</th>`;
+    for (let d = 1; d <= daysInMonth; d++) {
+      headerRow += `<th>${String(d).padStart(2, '0')}</th>`;
+    }
+    headerRow += `<th>%</th></tr>`;
+    tableHead.innerHTML = headerRow;
+
+    // Student rows
+    for (let student of filtered) {
+      let rowHTML = `<tr data-id="${student._id}"><td>${student.rollNumber}</td><td>${student.name}</td>`;
+      for (let d = 1; d <= daysInMonth; d++) {
+        rowHTML += `
+          <td>
+            <select>
+              <option value="">-</option>
+              <option value="P">P</option>
+              <option value="Ab">Ab</option>
+            </select>
+          </td>`;
+      }
+      rowHTML += `<td class="percent">0%</td></tr>`;
+      tableBody.innerHTML += rowHTML;
+    }
+
+  } catch (error) {
+    console.error("Error loading students:", error);
+    alert("Error fetching student data. Check console for details.");
   }
 }
 
-// Submit attendance with subject + month info
+// Submit attendance
 async function submitAttendance() {
   const rows = document.querySelectorAll('#tableBody tr');
   const currentYear = new Date().getFullYear();
@@ -125,7 +132,7 @@ async function submitAttendance() {
   alert('Attendance submitted successfully!');
 }
 
-// Download Excel sheet for selected subject
+// Download attendance Excel
 function downloadExcel() {
   const department = document.getElementById('department').value;
   const year = document.getElementById('year').value;
@@ -140,3 +147,6 @@ function downloadExcel() {
   const url = `http://localhost:5000/api/attendance/export/${encodeURIComponent(department)}/${encodeURIComponent(year)}/${encodeURIComponent(subject)}/${month}`;
   window.open(url, '_blank');
 }
+
+// Auto-load subjects if inputs are pre-filled
+window.addEventListener('DOMContentLoaded', loadSubjects);
